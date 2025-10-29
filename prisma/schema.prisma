@@ -48,28 +48,30 @@ enum PostMediaType {
   VIDEO @map("video")
 }
 
-model Users {
-  id         Int        @id @default(autoincrement())
-  name       String
-  email      String     @unique
-  password   String
-  role       Role       @default(VOLUNTEER)
-  status     UserStatus @default(ACTIVE)
-  created_at DateTime   @default(now())
+model User {
+  id              Int        @id @default(autoincrement())
+  name            String
+  email           String     @unique
+  hashed_password String
+  role            Role       @default(VOLUNTEER)
+  status          UserStatus @default(ACTIVE)
+  created_at      DateTime   @default(now())
+  updated_at      DateTime   @updatedAt
 
   // relations
-  events_created  Events[]              @relation("events_created_by")
-  events_approved Events[]              @relation("events_approved_by")
-  registrations   Event_registrations[]
-  notifications   Notifications[]
-  posts           Posts[]
-  comments        Comments[]
-  likes           Likes[]
+  events_created       Event[]             @relation("event_created_by")
+  events_approved      Event[]             @relation("event_approved_by")
+  registrations        EventRegistration[]
+  notifications        Notification[]
+  posts                Post[]
+  comments             Comment[]
+  likes                Like[]
+  hashed_refresh_token String?
 
-  @@map("Users")
+  @@map("users")
 }
 
-model Events {
+model Event {
   id               Int         @id @default(autoincrement())
   title            String
   description      String?
@@ -82,34 +84,37 @@ model Events {
   approved_by      Int?
   status           EventStatus @default(PENDING)
   created_at       DateTime    @default(now())
+  updated_at       DateTime    @updatedAt
 
   // relations
-  creator       Users?                @relation("events_created_by", fields: [created_by], references: [id], onDelete: SetNull)
-  approver      Users?                @relation("events_approved_by", fields: [approved_by], references: [id], onDelete: SetNull)
-  registrations Event_registrations[]
-  notifications Notifications[]
-  posts         Posts[]
+  creator       User?               @relation("event_created_by", fields: [created_by], references: [id], onDelete: SetNull)
+  approver      User?               @relation("event_approved_by", fields: [approved_by], references: [id], onDelete: SetNull)
+  registrations EventRegistration[]
+  notifications Notification[]
+  posts         Post[]
 
-  @@map("Events")
+  @@map("events")
 }
 
-model Event_registrations {
+model EventRegistration {
   id            Int                @id @default(autoincrement())
   user_id       Int
   event_id      Int
   status        RegistrationStatus @default(PENDING)
   completed     Boolean            @default(false)
-  registered_at DateTime           @default(now())
+  registered_at DateTime?
   canceled_at   DateTime?
+  created_at    DateTime           @default(now())
+  updated_at    DateTime           @updatedAt
 
   // relations
-  user  Users  @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  event Events @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [event_id], references: [id], onDelete: Cascade)
 
-  @@map("Event_registrations")
+  @@map("event_registrations")
 }
 
-model Notifications {
+model Notification {
   id         Int              @id @default(autoincrement())
   user_id    Int
   event_id   Int?
@@ -117,15 +122,16 @@ model Notifications {
   type       NotificationType @default(SYSTEM)
   is_read    Boolean          @default(false)
   created_at DateTime         @default(now())
+  updated_at DateTime         @updatedAt
 
   // relations
-  user  Users   @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  event Events? @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  user  User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  event Event? @relation(fields: [event_id], references: [id], onDelete: Cascade)
 
-  @@map("Notifications")
+  @@map("notifications")
 }
 
-model Posts {
+model Post {
   id         Int      @id @default(autoincrement())
   event_id   Int
   user_id    Int
@@ -133,16 +139,16 @@ model Posts {
   created_at DateTime @default(now())
 
   // relations
-  event    Events       @relation(fields: [event_id], references: [id], onDelete: Cascade)
-  author   Users        @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  comments Comments[]
-  likes    Likes[]
-  media    Post_media[]
+  event    Event       @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  author   User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  comments Comment[]
+  likes    Like[]
+  media    PostMedia[]
 
-  @@map("Posts")
+  @@map("posts")
 }
 
-model Comments {
+model Comment {
   id         Int      @id @default(autoincrement())
   post_id    Int
   user_id    Int
@@ -150,27 +156,27 @@ model Comments {
   created_at DateTime @default(now())
 
   // relations
-  post Posts @relation(fields: [post_id], references: [id], onDelete: Cascade)
-  user Users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [post_id], references: [id], onDelete: Cascade)
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
-  @@map("Comments")
+  @@map("comments")
 }
 
-model Likes {
+model Like {
   id         Int      @id @default(autoincrement())
   post_id    Int
   user_id    Int
   created_at DateTime @default(now())
 
   // relations
-  post Posts @relation(fields: [post_id], references: [id], onDelete: Cascade)
-  user Users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [post_id], references: [id], onDelete: Cascade)
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([post_id, user_id], name: "likes_index_0")
-  @@map("Likes")
+  @@map("likes")
 }
 
-model Post_media {
+model PostMedia {
   id         Int           @id @default(autoincrement())
   post_id    Int
   file_url   String?
@@ -178,7 +184,7 @@ model Post_media {
   created_at DateTime      @default(now())
 
   // relations
-  post Posts @relation(fields: [post_id], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [post_id], references: [id], onDelete: Cascade)
 
-  @@map("Post_media")
+  @@map("post_media")
 }
