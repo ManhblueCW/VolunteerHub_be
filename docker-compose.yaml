@@ -1,0 +1,13 @@
+services:
+  dev-database:
+    image: postgres:latest
+    container_name: dev-database
+    ports:
+    - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    networks:
+      - nestjs-network
+networks:
+  nestjs-network:

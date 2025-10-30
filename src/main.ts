@@ -1,25 +1,38 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import * as dotenv from 'dotenv';
 import { AppModule } from './app.module';
+import { ConfigService } from '@nestjs/config';
+import * as cookieParser from 'cookie-parser';
 
 async function bootstrap() {
-    dotenv.config();
     const app = await NestFactory.create(AppModule);
+    const configService = app.get(ConfigService);
+
+    // Global prefix
     app.setGlobalPrefix('api');
+
+    // Validation pipe: whitelist + transform
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
-    const config = new DocumentBuilder()
+    // Get cookie from request
+    app.use(cookieParser());
+
+    // Swagger setup
+    const swaggerConfig = new DocumentBuilder()
         .setTitle('VolunteerHub API')
         .setDescription('API for volunteer registration system')
         .setVersion('1.0')
         .addBearerAuth()
         .build();
-    const document = SwaggerModule.createDocument(app, config);
+
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
     SwaggerModule.setup('api/docs', app, document);
 
-    await app.listen(process.env.PORT || 3000);
-    console.log(`Server started on http://localhost:${process.env.PORT || 3000}`);
+    const port = configService.get<number>('PORT') || 3001;
+    await app.listen(port);
+
+    console.log(`Server started on http://localhost:${port}`);
 }
+
 bootstrap();
