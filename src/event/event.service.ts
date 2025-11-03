@@ -1,0 +1,79 @@
+// src/events/events.service.ts
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { PrismaService } from '@prisma/prisma.service';
+import { CreateEventDto } from './dto/create-event.dto';
+import { UpdateEventDto } from './dto/update-event.dto';
+import { EventStatus } from '@prisma/client';
+
+@Injectable()
+export class EventService {
+    constructor(private prisma: PrismaService) {}
+
+    async create(createDto: CreateEventDto, creatorId: number) {
+        // ensure start < end validation
+        const start = new Date(createDto.start_date);
+        const end = new Date(createDto.end_date);
+        if (start >= end) {
+            throw new Error('start_date must be before end_date');
+        }
+
+        const data = {
+            title: createDto.title,
+            description: createDto.description ?? null,
+            category: createDto.category ?? null,
+            location: createDto.location,
+            start_date: start,
+            end_date: end,
+            max_participants: createDto.max_participants ?? null,
+            created_by: creatorId,
+            status: EventStatus.PENDING,
+        };
+
+        return this.prisma.event.create({ data });
+    }
+
+    async findById(id: number) {
+        return this.prisma.event.findUnique({ where: { id } });
+    }
+
+    async update(id: number, updateDto: UpdateEventDto, requester: { id: number; role: string }) {
+        const event = await this.findById(id);
+        if (!event) throw new NotFoundException('Event not found');
+
+        // only allow the event creator or ADMIN to update
+        if (event.created_by !== requester.id) {
+            throw new ForbiddenException('You are not allowed to update this event');
+        }
+
+        const data: any = {};
+        if (updateDto.title !== undefined) data.title = updateDto.title;
+        if (updateDto.description !== undefined) data.description = updateDto.description;
+        if (updateDto.category !== undefined) data.category = updateDto.category;
+        if (updateDto.location !== undefined) data.location = updateDto.location;
+        if (updateDto.start_date !== undefined) data.start_date = new Date(updateDto.start_date as any);
+        if (updateDto.end_date !== undefined) data.end_date = new Date(updateDto.end_date as any);
+        if (updateDto.max_participants !== undefined) data.max_participants = updateDto.max_participants;
+
+        // set status back to PENDING on update (per requirement)
+        data.status = EventStatus.PENDING;
+        data.updated_at = new Date();
+
+        return this.prisma.event.update({
+            where: { id },
+            data,
+        });
+    }
+
+    async remove(id: number, requester: { id: number; role: string }) {
+        const event = await this.findById(id);
+        if (!event) throw new NotFoundException('Event not found');
+
+        // only allow creator or ADMIN to delete
+        if (event.created_by !== requester.id && requester.role !== 'ADMIN') {
+            throw new ForbiddenException('You are not allowed to delete this event');
+        }
+
+        // hard delete (cascades will handle registrations/posts if DB configured)
+        return this.prisma.event.delete({ where: { id } });
+    }
+}

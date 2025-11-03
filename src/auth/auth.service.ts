@@ -6,7 +6,7 @@ import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { JwtService } from '@nestjs/jwt';
 import { Request, Response } from 'express';
 
-const ACCESS_TOKEN_TTL = '15s'
+const ACCESS_TOKEN_TTL = '8h'
 const REFRESH_TOKEN_TTL = 14 * 24 * 3600 * 1000; // 14d
 
 @Injectable()
