@@ -10,6 +10,7 @@ import {
     Delete,
     HttpCode,
     HttpStatus,
+    Req,
 } from '@nestjs/common';
 import { EventService } from './event.service';
 import { CreateEventDto } from './dto/create-event.dto';
@@ -24,7 +25,7 @@ import { Event as EventModel } from '@prisma/client';
 @ApiTags('event')
 @Controller('event')
 export class EventController {
-    constructor(private readonly eventsService: EventService) {}
+    constructor(private readonly eventsService: EventService) { }
 
     @Post()
     @Roles('EVENT_MANAGER')
@@ -64,5 +65,16 @@ export class EventController {
     async remove(@Param('id', ParseIntPipe) id: number, @Request() req: any): Promise<void> {
         const user = req.user;
         await this.eventsService.remove(id, { id: user.id, role: user.role });
+    }
+
+    @Put(':id/approve')
+    @Roles('ADMIN')
+    @ApiBearerAuth()
+    @ApiParam({ name: 'id', required: true, description: 'Event id' })
+    @ApiResponse({ status: 200, description: 'Event updated', type: Object })
+    @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+    @ApiForbiddenResponse({ description: 'Insufficient permissions or not owner' })
+    async approve(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+        await this.eventsService.approve(id, req.user);
     }
 }

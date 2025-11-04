@@ -3,11 +3,11 @@ import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/commo
 import { PrismaService } from '@prisma/prisma.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
-import { EventStatus } from '@prisma/client';
+import { EventStatus, User } from '@prisma/client';
 
 @Injectable()
 export class EventService {
-    constructor(private prisma: PrismaService) {}
+    constructor(private prisma: PrismaService) { }
 
     async create(createDto: CreateEventDto, creatorId: number) {
         // ensure start < end validation
@@ -75,5 +75,17 @@ export class EventService {
 
         // hard delete (cascades will handle registrations/posts if DB configured)
         return this.prisma.event.delete({ where: { id } });
+    }
+
+    async approve(id: number, user: User) {
+        const event = await this.findById(id);
+        if (!event) {
+            throw new NotFoundException('Event not found.');
+        }
+        const data: any = {};
+        data.status = EventStatus.APPROVED;
+        data.approved_by = user.id;
+        data.updated_at = new Date();
+        return await this.prisma.event.update({ where: { id }, data });
     }
 }

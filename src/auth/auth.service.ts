@@ -1,17 +1,21 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
-import { SigninDto, SignupDto } from './dto';
+import { ResetPasswordDto, SigninDto, SignupDto } from './dto';
 import * as argon from 'argon2';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { JwtService } from '@nestjs/jwt';
 import { Request, Response } from 'express';
+import { UserService } from 'src/user/user.service';
+import { v4 as uuid } from 'uuid';
+import { MailerService } from '@nestjs-modules/mailer';
+import { UserStatus } from '@prisma/client';
 
-const ACCESS_TOKEN_TTL = '8h'
+const ACCESS_TOKEN_TTL = '10m'
 const REFRESH_TOKEN_TTL = 14 * 24 * 3600 * 1000; // 14d
 
 @Injectable()
 export class AuthService {
-    constructor(private prismaService: PrismaService, private jwtService: JwtService) { }
+    constructor(private prismaService: PrismaService, private jwtService: JwtService, private userService: UserService, private mailerService: MailerService) { }
 
     async signup(signupDto: SignupDto) {
         try {
@@ -39,49 +43,49 @@ export class AuthService {
         }
     }
     async signin(signinDto: SigninDto, res: Response) {
-        try {
-            const user = await this.prismaService.user.findUnique({
-                where: {
-                    email: signinDto.email
-                }
-            });
-
-            if (!user) {
-                throw new UnauthorizedException('Invalid credentials.');
+        const user = await this.prismaService.user.findUnique({
+            where: {
+                email: signinDto.email
             }
+        });
 
-            const passwdMatched = await argon.verify(user.hashed_password, signinDto.password);
-            if (!passwdMatched) {
-                throw new UnauthorizedException('Invalid credentials.');
-            }
-
-            const payload = { sub: user.id, email: user.email, azp: user.role };
-            const access_token = await this.jwtService.signAsync(
-                { ...payload, type: 'access' },
-                { expiresIn: ACCESS_TOKEN_TTL },
-            );
-            const refresh_token = await this.jwtService.signAsync(
-                { ...payload, type: 'refresh' },
-                { expiresIn: REFRESH_TOKEN_TTL },
-            );
-
-            const hashed_refresh_token = await argon.hash(refresh_token);
-            await this.prismaService.user.update({
-                where: { id: user.id },
-                data: { hashed_refresh_token }
-            });
-
-            res.cookie('refresh_token', refresh_token, {
-                httpOnly: true,
-                secure: true,
-                sameSite: 'none',
-                maxAge: REFRESH_TOKEN_TTL,
-            });
-
-            return { access_token };
-        } catch (error) {
-            throw `Error when sign-in ${error}`;
+        if (!user) {
+            throw new UnauthorizedException('Invalid credentials.');
         }
+
+        if (user.status === UserStatus.LOCKED) {
+            throw new ForbiddenException('You banned =))');
+        }
+
+        const passwdMatched = await argon.verify(user.hashed_password, signinDto.password);
+        if (!passwdMatched) {
+            throw new UnauthorizedException('Invalid credentials.');
+        }
+
+        const payload = { sub: user.id, email: user.email, azp: user.role };
+        const access_token = await this.jwtService.signAsync(
+            { ...payload, type: 'access' },
+            { expiresIn: ACCESS_TOKEN_TTL },
+        );
+        const refresh_token = await this.jwtService.signAsync(
+            { ...payload, type: 'refresh' },
+            { expiresIn: REFRESH_TOKEN_TTL },
+        );
+
+        const hashed_refresh_token = await argon.hash(refresh_token);
+        await this.prismaService.user.update({
+            where: { id: user.id },
+            data: { hashed_refresh_token }
+        });
+
+        res.cookie('refresh_token', refresh_token, {
+            httpOnly: true,
+            secure: true,
+            sameSite: 'none',
+            maxAge: REFRESH_TOKEN_TTL,
+        });
+
+        return { access_token };
     }
     async signout(userId: number, res: Response) {
         try {
@@ -110,12 +114,39 @@ export class AuthService {
             if (!valid) throw new UnauthorizedException('Invalid refresh token');
 
             const access_token = await this.jwtService.signAsync(
-                { sub: user.id, email: user.email, azp: user.role, type: 'access'},
+                { sub: user.id, email: user.email, azp: user.role, type: 'access' },
                 { expiresIn: ACCESS_TOKEN_TTL },
             );
             return { access_token };
         } catch (error) {
             throw error;
         }
+    }
+    async forgotPassword(email: string) {
+        try {
+            const user = await this.userService.findByEmail(email);
+            if (!user) throw new NotFoundException('User not found');
+            const token = uuid();
+            await this.userService.saveResetToken(user.id, token);
+            await this.mailerService.sendMail({
+                to: email,
+                subject: 'Reset password Request',
+                template: './reset-password',
+                context: {
+                    resetUrl: `https://app.com/reset-password?token=${token}`, // frontend
+                },
+            });
+            return { message: `your token: ${token}` }; // xóa khi deploy
+        } catch (error) {
+            throw error;
+        }
+    }
+    async resetPassword(dto: ResetPasswordDto) {
+        const user = await this.userService.findByResetToken(dto.token);
+        if (!user) {
+            throw new BadRequestException('Invalid token.');
+        }
+        const hashed_password = await argon.hash(dto.newPassword);
+        await this.userService.updatePassword(user.id, hashed_password);
     }
 }
