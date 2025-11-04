@@ -5,6 +5,8 @@ import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategy';
 import { AuthController } from './auth.controller';
 import { ConfigService } from '@nestjs/config';
+import { UserModule } from 'src/user/user.module';
+import { MailerModule } from '@nestjs-modules/mailer';
 
 @Module({
     imports: [
@@ -15,6 +17,8 @@ import { ConfigService } from '@nestjs/config';
                 secret: config.get<string>('JWT_SECRET') || 'defaultSecret'
             }),
         }),
+        UserModule,
+        MailerModule
     ],
     controllers: [AuthController],
     providers: [AuthService, JwtStrategy],

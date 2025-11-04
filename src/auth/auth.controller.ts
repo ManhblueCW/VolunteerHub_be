@@ -1,6 +1,6 @@
 import { Body, Controller, Req, Post, Res, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { SignupDto, SigninDto } from './dto';
+import { SignupDto, SigninDto, ForgotPasswordDto, ResetPasswordDto } from './dto';
 import { Request, Response } from 'express';
 import { AccessTokenGuard, RefreshTokenGuard } from 'src/common/guards';
 import { GetUser } from 'src/common/decorators';
@@ -29,5 +29,15 @@ export class AuthController {
     @UseGuards(RefreshTokenGuard)
     refresh(@Req() req: Request) {
         return this.authService.refresh(req);
+    }
+
+    @Post('forgot-password')
+    forgotPassword(@Body() body: ForgotPasswordDto) {
+        return this.authService.forgotPassword(body.email);
+    }
+
+    @Post('reset-password')
+    resetPassword(@Body() body: ResetPasswordDto) {
+        return this.authService.resetPassword(body);
     }
 }

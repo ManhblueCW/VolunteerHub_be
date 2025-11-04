@@ -1,19 +1,29 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
-import { GetUser } from 'src/common/decorators';
+import { Controller, Get, Param, Put, UseGuards } from '@nestjs/common';
+import { GetUser, Roles } from 'src/common/decorators';
 import { User } from '@prisma/client';
 import { AccessTokenGuard } from 'src/common/guards';
+import { RolesGuard } from 'src/common/guards/roles.guard';
+import { UserService } from './user.service';
 
+@UseGuards(AccessTokenGuard, RolesGuard)
 @Controller('users')
 export class UserController {
-    @UseGuards(AccessTokenGuard)
+    constructor(private readonly userService: UserService) { }
+
     @Get('me')
     me(@GetUser() user: User) {
         return user;
     };
-    eventManagerRoute() {
 
-    };
-    adminRoute() {
+    @Get(':id')
+    @Roles('ADMIN')
+    getProfile(@Param('id') id: number) {
+        return this.userService.getProfile(id);
+    }
 
+    @Put(':id/status')
+    @Roles('ADMIN')
+    changeUserStatus(@Param('id') id: number) {
+        return this.userService.status(id);
     }
 }
