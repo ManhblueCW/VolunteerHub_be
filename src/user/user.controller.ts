@@ -4,8 +4,10 @@ import { User } from '@prisma/client';
 import { AccessTokenGuard } from 'src/common/guards';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { UserService } from './user.service';
+import { ApiBearerAuth } from "@nestjs/swagger";
 
 @UseGuards(AccessTokenGuard, RolesGuard)
+@ApiBearerAuth()
 @Controller('users')
 export class UserController {
     constructor(private readonly userService: UserService) { }
