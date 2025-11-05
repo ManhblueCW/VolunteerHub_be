@@ -1,4 +1,5 @@
 import {
+    Get, 
     Controller,
     Post,
     Body,
@@ -18,8 +19,12 @@ import { UpdateEventDto } from './dto/update-event.dto';
 import { AccessTokenGuard } from '../common/guards';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators';
-import { ApiTags, ApiBearerAuth, ApiResponse, ApiParam, ApiUnauthorizedResponse, ApiForbiddenResponse } from '@nestjs/swagger';
-import { Event as EventModel } from '@prisma/client';
+import { ApiTags, ApiBearerAuth, ApiResponse, ApiParam, ApiUnauthorizedResponse, ApiForbiddenResponse, ApiOkResponse } from '@nestjs/swagger';
+import { Event as EventModel, Role } from '@prisma/client';
+
+interface AuthRequest extends Request {
+  user: { id: number; role?: string; email?: string };
+}
 
 @UseGuards(AccessTokenGuard, RolesGuard)
 @ApiTags('event')
@@ -76,5 +81,38 @@ export class EventController {
     @ApiForbiddenResponse({ description: 'Insufficient permissions or not owner' })
     async approve(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
         await this.eventsService.approve(id, req.user);
+    }
+
+    @Get('participation/history')
+    @UseGuards(AccessTokenGuard, RolesGuard)
+    @ApiBearerAuth()
+    async getMyHistory(@Request() req : any) {
+        const userId = req.user.id;
+        return this.eventsService.getMyParticipationHistory(userId);
+    }
+
+    @Post(':id/register')
+    @ApiParam({ name: 'id', required: true, description: 'Event id' })
+    @ApiBearerAuth()
+    @ApiOkResponse({ description: 'Register event' })
+    @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+    async register(@Req() req: AuthRequest, @Param('id', ParseIntPipe) eventId: number) {
+        return this.eventsService.registerEvent(req.user.id, eventId);
+    }
+
+    @Delete(':id/register')
+    @ApiParam({ name: 'id', required: true, description: 'Event id' })
+    @ApiBearerAuth()
+    @ApiOkResponse({ description: 'Cancel registration' })
+    @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+    async cancel(@Req() req: AuthRequest, @Param('id', ParseIntPipe) eventId: number) {
+        return this.eventsService.cancelRegistration(req.user.id, eventId);
+    }
+
+    @Get()
+    @ApiBearerAuth()
+    @ApiOkResponse({ description: 'Get all events' })
+    async getAllEvents() {
+        return this.eventsService.getAllEvents();
     }
 }
