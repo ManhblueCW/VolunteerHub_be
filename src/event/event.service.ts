@@ -154,10 +154,10 @@ export class EventService {
 
         const reg = await tx.eventRegistration.create({
             data: {
-            user_id: userId,
-            event_id: eventId,
-            status: RegistrationStatus.REGISTERED, 
-            registered_at: now,
+                user_id: userId,
+                event_id: eventId,
+                status: RegistrationStatus.PENDING, 
+                registered_at: null
             },
         });
 
@@ -180,12 +180,8 @@ export class EventService {
         return { ok: true, message: 'Bạn đã bị từ chối tham gia sự kiện này, không thể hủy đăng ký' };
         }
 
-        await this.prisma.eventRegistration.update({
+        await this.prisma.eventRegistration.delete({
         where: { id: reg.id },
-        data: {
-            status: RegistrationStatus.REJECTED,
-            canceled_at: new Date(),
-        },
         });
 
         return { ok: true, message: 'Đã hủy đăng ký sự kiện thành công' };
