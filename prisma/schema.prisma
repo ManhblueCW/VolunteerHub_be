@@ -152,13 +152,17 @@ model Comment {
   id         Int      @id @default(autoincrement())
   post_id    Int
   user_id    Int
-  content    String   @db.Text
+  parent_id  Int?
+  content    String
   created_at DateTime @default(now())
 
   // relations
-  post Post @relation(fields: [post_id], references: [id], onDelete: Cascade)
-  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  post    Post      @relation(fields: [post_id], references: [id], onDelete: Cascade)
+  user    User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parent_id], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
 
+  @@index([parent_id])
   @@map("comments")
 }
 

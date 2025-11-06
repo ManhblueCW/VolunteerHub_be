@@ -4,9 +4,11 @@ import { AccessTokenGuard } from "src/common/guards";
 import { RolesGuard } from "src/common/guards/roles.guard";
 import { Response } from 'express';
 import { ExportService } from "./export.service";
+import {ApiBearerAuth} from "@nestjs/swagger";
 
 @Controller('export')
 @UseGuards(AccessTokenGuard, RolesGuard)
+@ApiBearerAuth()
 @Roles('ADMIN')
 export class ExportController {
     constructor(private readonly exportService: ExportService) { }
