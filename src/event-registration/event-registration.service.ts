@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
-import { RegistrationStatus } from '@prisma/client';
+import {EventRegistration, EventStatus, RegistrationStatus} from '@prisma/client';
 
 @Injectable()
 export class EventRegistrationService {
@@ -76,5 +76,81 @@ export class EventRegistrationService {
         // Optionally: create Notification / send push/email here.
 
         return updated;
+    }
+
+    // Utility function to help ensure only event creator can access some APIs
+    private async ensureOwner(eventId: number, requester: { id: number; role: string }) {
+        const event = await this.prisma.event.findUnique({
+            where: {
+                id: eventId,
+                status: EventStatus.APPROVED || EventStatus.COMPLETED,
+            }
+        });
+        if (!event) throw new NotFoundException('Event not found or has not been approved');
+
+        const isOwner = event.created_by === requester.id;
+        if (!isOwner) {
+            throw new ForbiddenException('Only event creator can access this utility');
+        }
+        return event;
+    }
+
+    async setRegistrationsCompleted(
+        registrationId: number,
+        requester: { id: number; role: string },
+    ): Promise<EventRegistration> {
+        // 1) ensure registration exists and only update if status is REGISTERED
+        const registration = await this.prisma.eventRegistration.findUnique({ where: { id: registrationId }});
+        if (!registration) throw new NotFoundException('Registration not found');
+        if (registration.status !== RegistrationStatus.REGISTERED) {
+            throw new ForbiddenException('Only registrations with status REGISTERED can be set completion status');
+        }
+
+        // 2) ensure event exists and status is APPROVED or COMPLETED
+        await this.ensureOwner(registration.event_id, requester);
+
+        // 3) perform updates
+        const update = await this.prisma.eventRegistration.update({
+            where: { id: registration.id },
+            data: { completed: !registration.completed },
+        });
+
+        return update;
+    }
+
+    async getRegisteredParticipants(eventId: number, requester: { id: number; role: string }): Promise<EventRegistration[]> {
+        await this.ensureOwner(eventId, requester);
+
+        const registrations = await this.prisma.eventRegistration.findMany({
+            where: {
+                event_id: eventId,
+                status: RegistrationStatus.REGISTERED,
+            },
+            include: {
+                user: {
+                    select: { id: true, email: true, name: true },
+                },
+            },
+            orderBy: { registered_at: 'desc' },
+        });
+        return registrations;
+    }
+
+    async getPendingParticipants(eventId: number, requester: { id: number; role: string }): Promise<EventRegistration[]> {
+        await this.ensureOwner(eventId, requester);
+
+        const registrations = await this.prisma.eventRegistration.findMany({
+            where: {
+                event_id: eventId,
+                status: RegistrationStatus.PENDING,
+            },
+            include: {
+                user: {
+                    select: { id: true, email: true, name: true },
+                },
+            },
+            orderBy: { registered_at: 'desc' },
+        });
+        return registrations;
     }
 }
