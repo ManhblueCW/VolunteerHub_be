@@ -26,12 +26,12 @@ import { EventRegistration } from '@prisma/client';
 @ApiTags('registration')
 @Controller('event-registration')
 @UseGuards(AccessTokenGuard, RolesGuard)
+@ApiBearerAuth()
 export class EventRegistrationController {
     constructor(private readonly registrationsService: EventRegistrationService) {}
 
     @Post(':id/accept')
     @Roles('EVENT_MANAGER')
-    @ApiBearerAuth()
     @ApiParam({ name: 'id', description: 'Registration id', required: true })
     @ApiResponse({ status: 200, description: 'Registration accepted', type: Object })
     @ApiBadRequestResponse({ description: 'Registration not in PENDING status' })
@@ -45,7 +45,6 @@ export class EventRegistrationController {
 
     @Post(':id/reject')
     @Roles('EVENT_MANAGER')
-    @ApiBearerAuth()
     @ApiParam({ name: 'id', description: 'Registration id', required: true })
     @ApiResponse({ status: 200, description: 'Registration rejected', type: Object })
     @ApiBadRequestResponse({ description: 'Registration not in PENDING status' })
@@ -59,7 +58,6 @@ export class EventRegistrationController {
 
     @Post(':registrationId/update-completed')
     @Roles('EVENT_MANAGER')
-    @ApiBearerAuth()
     @ApiParam({ name: 'registrationId', required: true, description: 'Registration id' })
     @ApiResponse({ status: 200, description: 'Updated registrations', type: Object })
     @ApiNotFoundResponse({ description: 'Event or registration not found' })
@@ -78,7 +76,6 @@ export class EventRegistrationController {
 
     @Get(':eventId/participants-registered')
     @Roles('EVENT_MANAGER')
-    @ApiBearerAuth()
     @ApiParam({ name: 'eventId', description: 'Event id', required: true })
     @ApiResponse({ status: 200, description: 'List of registered participants', type: [Object] })
     @ApiUnauthorizedResponse({ description: 'Unauthorized' })
@@ -94,7 +91,6 @@ export class EventRegistrationController {
 
     @Get(':eventId/participants-pending')
     @Roles('EVENT_MANAGER')
-    @ApiBearerAuth()
     @ApiParam({ name: 'eventId', description: 'Event id', required: true })
     @ApiResponse({ status: 200, description: 'List of pending participants', type: [Object] })
     @ApiUnauthorizedResponse({ description: 'Unauthorized' })
