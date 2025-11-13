@@ -18,8 +18,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     constructor(config: ConfigService, private prisma: PrismaService) {
         super({
             jwtFromRequest: ExtractJwt.fromExtractors([
+                (req: Request) => req?.cookies?.access_token,
                 ExtractJwt.fromAuthHeaderAsBearerToken(),
-                (req: Request) => req?.cookies?.refresh_token,
             ]),
             ignoreExpiration: false,
             secretOrKey: config.get<string>('JWT_SECRET') || 'defaultSecret',
