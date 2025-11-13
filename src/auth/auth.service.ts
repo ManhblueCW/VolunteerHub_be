@@ -12,6 +12,7 @@ import { UserStatus } from '@prisma/client';
 
 const ACCESS_TOKEN_TTL = '10m'
 const REFRESH_TOKEN_TTL = 14 * 24 * 3600 * 1000; // 14d
+const ACCESS_TOKEN_AGE = 10 * 60 * 1000; // 10m
 
 @Injectable()
 export class AuthService {
@@ -80,9 +81,16 @@ export class AuthService {
 
         res.cookie('refresh_token', refresh_token, {
             httpOnly: true,
-            secure: true,
-            sameSite: 'none',
+            secure: false,
+            sameSite: 'lax',
             maxAge: REFRESH_TOKEN_TTL,
+        });
+
+        res.cookie('access_token', access_token, {
+            httpOnly: true,
+            secure: false,       
+            sameSite: 'lax',
+            maxAge: ACCESS_TOKEN_AGE,
         });
 
         return { access_token };
@@ -94,6 +102,7 @@ export class AuthService {
                 data: { hashed_refresh_token: null },
             });
             res.clearCookie('refresh_token');
+            res.clearCookie('access_token');
             return { message: 'Signed out successfully' };
         } catch (error) {
             throw `Error when sign-out ${error}`;
