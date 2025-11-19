@@ -10,6 +10,7 @@ import { ExportModule } from './export/export.module';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { join } from 'path';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
+import {NotificationModule} from "./notification/notification.module";
 
 @Module({
     imports: [
@@ -39,7 +40,8 @@ import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handleba
         EventModule,
         PostModule,
         EventRegistrationModule,
-        ExportModule
+        ExportModule,
+        NotificationModule,
     ],
 })
 export class AppModule { }

@@ -18,6 +18,7 @@ import { Role, UserStatus } from '@prisma/client';
 
 const ACCESS_TOKEN_TTL = '10m';
 const REFRESH_TOKEN_TTL = 14 * 24 * 3600 * 1000; // 14d
+const ACCESS_TOKEN_AGE = 10 * 60 * 1000; // 10m
 
 @Injectable()
 export class AuthService {
