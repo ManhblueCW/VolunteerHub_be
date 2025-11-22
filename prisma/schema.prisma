@@ -59,14 +59,14 @@ model User {
   updated_at      DateTime   @updatedAt
 
   // relations
-  events_created       Event[]             @relation("event_created_by")
-  events_approved      Event[]             @relation("event_approved_by")
-  registrations        EventRegistration[]
-  notifications        Notification[]
-  posts                Post[]
-  comments             Comment[]
-  likes                Like[]
-  hashed_refresh_token String?
+  events_created  Event[]             @relation("event_created_by")
+  events_approved Event[]             @relation("event_approved_by")
+  registrations   EventRegistration[]
+  notifications   Notification[]
+  posts           Post[]
+  comments        Comment[]
+  likes           Like[]
+  sessions        Session[]
 
   @@map("users")
 }
@@ -191,4 +191,18 @@ model PostMedia {
   post Post @relation(fields: [post_id], references: [id], onDelete: Cascade)
 
   @@map("post_media")
+}
+
+model Session {
+  id            Int      @id @default(autoincrement())
+  user_id       Int
+  refresh_token String   @unique
+  expires_at    DateTime
+  created_at    DateTime @default(now())
+
+  // relations
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("sessions")
 }
