@@ -6,27 +6,33 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
-import { ResetPasswordDto, SigninDto, SignupDto } from './dto';
+import {
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  SigninDto,
+  SignupDto,
+} from './dto';
 import * as argon from 'argon2';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { JwtService } from '@nestjs/jwt';
 import { Request, Response } from 'express';
-import { UserService } from 'src/user/user.service';
 import { v4 as uuid } from 'uuid';
-import { MailerService } from '@nestjs-modules/mailer';
 import { Role, UserStatus } from '@prisma/client';
+import { ConfigService } from '@nestjs/config';
+import { MailService } from 'src/services/mail.service';
 
 const ACCESS_TOKEN_TTL = '10m';
 const REFRESH_TOKEN_TTL = 14 * 24 * 3600 * 1000; // 14d
 const ACCESS_TOKEN_AGE = 10 * 60 * 1000; // 10m
+const RESET_TOKEN_TTL = 5 * 60 * 1000; // 5m
 
 @Injectable()
 export class AuthService {
   constructor (
     private prismaService: PrismaService,
     private jwtService: JwtService,
-    private userService: UserService,
-    private mailerService: MailerService,
+    private mailService: MailService,
+    private configService: ConfigService,
   ) {}
 
   async signup (signupDto: SignupDto) {
@@ -152,32 +158,85 @@ export class AuthService {
     }
   }
 
-  async forgotPassword (email: string) {
-    try {
-      const user = await this.userService.findByEmail(email);
-      if (!user) throw new NotFoundException('User not found');
-      const token = uuid();
-      await this.userService.saveResetToken(user.id, token);
-      await this.mailerService.sendMail({
-        to: email,
-        subject: 'Reset password Request',
-        template: './reset-password',
-        context: {
-          resetUrl: `https://app.com/reset-password?token=${token}`, // frontend
-        },
-      });
-      return { message: `your token: ${token}` }; // xóa khi deploy
-    } catch (error) {
-      throw error;
+  async forgotPassword (dto: ForgotPasswordDto) {
+    const user = await this.prismaService.user.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (!user) {
+      return { success: true };
     }
+
+    const resetToken = await this.jwtService.signAsync(
+      {
+        sub: user.id,
+        email: user.email,
+        azp: user.role,
+      },
+      {
+        secret: this.configService.get('JWT_SECRET'),
+        expiresIn: '5m',
+      },
+    );
+
+    // Send email
+    await this.mailService.sendResetPasswordEmail(user.email, resetToken);
+
+    await this.prismaService.session.create({
+      data: {
+        user_id: user.id,
+        refresh_token: resetToken,
+        expires_at: new Date(Date.now() + RESET_TOKEN_TTL),
+      },
+    });
+
+    return { success: true };
   }
 
   async resetPassword (dto: ResetPasswordDto) {
-    const user = await this.userService.findByResetToken(dto.token);
-    if (!user) {
-      throw new BadRequestException('Invalid token.');
+    try {
+      const payload = await this.jwtService.verifyAsync(dto.token, {
+        secret: this.configService.get('JWT_SECRET'),
+      });
+
+      const session = await this.prismaService.session.findFirst({
+        where: {
+          refresh_token: dto.token,
+        },
+      });
+
+      if (!session) {
+        throw new ForbiddenException('Invalid or expired token');
+      }
+
+      const user = await this.prismaService.user.findFirst({
+        where: { id: session.user_id },
+      });
+
+      if (!user) {
+        throw new BadRequestException(
+          'Valid token found, but no corresponding user exists',
+        );
+      }
+
+      // Update password
+      const hashedPassword = await argon.hash(dto.newPassword);
+      await this.prismaService.user.update({
+        where: { id: user.id },
+        data: {
+          hashed_password: hashedPassword,
+        },
+      });
+
+      // Invalidate all existing sessions
+      await this.prismaService.session.deleteMany({
+        where: { user_id: user.id },
+      });
+
+      return { success: true };
+    } catch (error) {
+      console.error(error);
+      throw error;
     }
-    const hashed_password = await argon.hash(dto.newPassword);
-    await this.userService.updatePassword(user.id, hashed_password);
   }
 }

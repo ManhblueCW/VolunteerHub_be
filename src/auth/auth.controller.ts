@@ -41,11 +41,16 @@ export class AuthController {
 
   @Post('forgot-password')
   async forgotPassword (@Body() body: ForgotPasswordDto) {
-    return await this.authService.forgotPassword(body.email);
+    await this.authService.forgotPassword(body);
+    return {
+      success: true,
+      message: 'If the email exists, a reset link has been sent',
+    };
   }
 
   @Post('reset-password')
   async resetPassword (@Body() body: ResetPasswordDto) {
-    return await this.authService.resetPassword(body);
+    await this.authService.resetPassword(body);
+    return { success: true, message: 'Password reset successfully' };
   }
 }

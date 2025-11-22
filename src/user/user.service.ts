@@ -10,26 +10,6 @@ export class UserService {
     return this.prisma.user.findUnique({ where: { email } });
   }
 
-  async saveResetToken (userId: number, token: string) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: { hashed_refresh_token: token },
-    });
-  }
-
-  async findByResetToken (token: string) {
-    return this.prisma.user.findFirst({
-      where: { hashed_refresh_token: token },
-    });
-  }
-
-  async updatePassword (userId: number, hashedPassword: string) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: { hashed_password: hashedPassword, hashed_refresh_token: null },
-    });
-  }
-
   async getProfile (id: number) {
     const user = this.prisma.user.findUnique({
       where: { id },
