@@ -6,9 +6,9 @@ const prisma = new PrismaClient()
 async function main() {
     console.log('🌱 Seeding...')
 
-    const passwordAdmin = await argon.hash('admin')
-    const passwordManager = await argon.hash('manager')
-    const passwordVolunteer = await argon.hash('volunteer')
+    const passwordAdmin = await argon.hash('123456')
+    const passwordManager = await argon.hash('123456')
+    const passwordVolunteer = await argon.hash('123456')
 
     // Upsert ensures idempotent seeding (runs safely multiple times)
     await prisma.user.upsert({

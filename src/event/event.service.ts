@@ -89,101 +89,51 @@ export class EventService {
         return await this.prisma.event.update({ where: { id }, data });
     }
 
+    // Get all events regardless of status or creator
     async getAllEvents() {
         return this.prisma.event.findMany({
             orderBy: { created_at: 'desc' },
         });
     }
 
-    async getMyParticipationHistory(userId: number) {
-        return this.prisma.eventRegistration.findMany({
-            where: { user_id: userId },
-            include: { event: true },
-            orderBy: { created_at: 'desc' },
-        });
-    }
-
-    async registerEvent(userId: number, eventId: number) {
-        const now = new Date();
-
-        return this.prisma.$transaction(async (tx) => {
-        const event = await tx.event.findUnique({
-            where: { id: eventId },
-            select: {
-            id: true,
-            start_date: true,
-            end_date: true,
-            max_participants: true,
-            status: true,
-            created_by: true,
-            },
-        });
-        if (!event) throw new NotFoundException('Không tìm thấy sự kiện');
-        if (event.start_date <= now) {
-            throw new BadRequestException('Sự kiện đã bắt đầu, không thể đăng ký');
-        }
-
-        const existing = await tx.eventRegistration.findFirst({
-            where: { user_id: userId, event_id: eventId },
-            select: { id: true, status: true, canceled_at: true },
-        });
-
-        if (existing) {
-            if (existing.status === RegistrationStatus.REGISTERED) {
-            throw new ConflictException('Bạn đã đăng ký sự kiện này rồi');
-            }
-            if (existing.status === RegistrationStatus.PENDING) {
-            throw new ConflictException('Bạn đang được chờ duyệt đăng ký sự kiện này');
-            }
-            if (existing.status === RegistrationStatus.REJECTED) {
-            throw new ConflictException('Bạn đã bị từ chối tham gia sự kiện này');
-            }
-        }
-
-        if (event.max_participants && event.max_participants > 0) {
-            const current = await tx.eventRegistration.count({
+    // Get all events registered by the requester
+    async getEventsRegisteredByMe(userId: number) {
+        return this.prisma.event.findMany({
             where: {
-                event_id: eventId,
-                status: RegistrationStatus.REGISTERED,
+                registrations: {
+                    some: {
+                        user_id: userId,
+                        status: RegistrationStatus.REGISTERED,
+                    },
+                },
             },
-            });
-            if (current >= event.max_participants) {
-            throw new BadRequestException('Sự kiện đã đạt giới hạn người tham gia');
-            }
-        }
-
-        const reg = await tx.eventRegistration.create({
-            data: {
-                user_id: userId,
-                event_id: eventId,
-                status: RegistrationStatus.PENDING, 
-                registered_at: null
+            orderBy: {created_at: 'desc'},
+            include: {
+                registrations: {
+                    where: {
+                        user_id: userId,
+                        status: RegistrationStatus.REGISTERED,
+                    },
+                    select: {id: true, user_id: true, event_id: true, status: true, completed: true, registered_at: true, canceled_at: true},
+                },
             },
-        });
-
-        return reg;
         });
     }
 
-    async cancelRegistration(userId: number, eventId: number) {
-        const reg = await this.prisma.eventRegistration.findFirst({
-        where: { user_id: userId, event_id: eventId },
-        select: { id: true, status: true, completed: true },
-        });
-
-        if (!reg) throw new NotFoundException('Bạn chưa đăng ký sự kiện này');
-        if (reg.completed) {
-        throw new BadRequestException('Không thể hủy đăng ký sự kiện đã hoàn thành');
-        }
-
-        if (reg.status === RegistrationStatus.REJECTED) {
-        return { ok: true, message: 'Bạn đã bị từ chối tham gia sự kiện này, không thể hủy đăng ký' };
-        }
-
-        await this.prisma.eventRegistration.delete({
-        where: { id: reg.id },
-        });
-
-        return { ok: true, message: 'Đã hủy đăng ký sự kiện thành công' };
+    // Get all events that are happening
+    async getApprovedEvents() {
+        return this.prisma.event.findMany({
+            where: {status: EventStatus.APPROVED},
+            orderBy: {created_at: 'desc'},
+        })
     }
+
+    // Get all events belong to the creator
+    async getCreatorEvents(id: number) {
+        return this.prisma.event.findMany({
+            where: {created_by: id},
+            orderBy: {created_at: 'desc'},
+        })
+    }
+
 }
