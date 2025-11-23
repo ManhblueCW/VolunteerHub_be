@@ -5,7 +5,7 @@ import {
     ParseIntPipe,
     UseGuards,
     Request,
-    Get,
+    Get, Req, Delete,
 } from '@nestjs/common';
 import { EventRegistrationService } from "./event-registration.service";
 import { AccessTokenGuard } from '../common/guards';
@@ -19,9 +19,13 @@ import {
     ApiUnauthorizedResponse,
     ApiForbiddenResponse,
     ApiBadRequestResponse,
-    ApiNotFoundResponse,
+    ApiNotFoundResponse, ApiOkResponse,
 } from '@nestjs/swagger';
 import { EventRegistration } from '@prisma/client';
+
+interface AuthRequest extends Request {
+    user: { id: number; role?: string; email?: string };
+}
 
 @ApiTags('registration')
 @Controller('event-registration')
@@ -29,6 +33,32 @@ import { EventRegistration } from '@prisma/client';
 @ApiBearerAuth()
 export class EventRegistrationController {
     constructor(private readonly registrationsService: EventRegistrationService) {}
+
+    @Get('participation/history')
+    @UseGuards(AccessTokenGuard, RolesGuard)
+    @ApiBearerAuth()
+    async getMyHistory(@Request() req : any) {
+        const userId = req.user.id;
+        return this.registrationsService.getMyParticipationHistory(userId);
+    }
+
+    @Post(':id/register')
+    @ApiParam({ name: 'id', required: true, description: 'Event id' })
+    @ApiBearerAuth()
+    @ApiOkResponse({ description: 'Register event' })
+    @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+    async register(@Req() req: AuthRequest, @Param('id', ParseIntPipe) eventId: number) {
+        return this.registrationsService.registerEvent(req.user.id, eventId);
+    }
+
+    @Delete(':id/register')
+    @ApiParam({ name: 'id', required: true, description: 'Event id' })
+    @ApiBearerAuth()
+    @ApiOkResponse({ description: 'Cancel registration' })
+    @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+    async cancel(@Req() req: AuthRequest, @Param('id', ParseIntPipe) eventId: number) {
+        return this.registrationsService.cancelRegistration(req.user.id, eventId);
+    }
 
     @Post(':id/accept')
     @Roles('EVENT_MANAGER')

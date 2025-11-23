@@ -22,9 +22,6 @@ import { Roles } from '../common/decorators';
 import { ApiTags, ApiBearerAuth, ApiResponse, ApiParam, ApiUnauthorizedResponse, ApiForbiddenResponse, ApiOkResponse } from '@nestjs/swagger';
 import { Event as EventModel, Role } from '@prisma/client';
 
-interface AuthRequest extends Request {
-  user: { id: number; role?: string; email?: string };
-}
 
 @UseGuards(AccessTokenGuard, RolesGuard)
 @ApiTags('event')
@@ -83,36 +80,34 @@ export class EventController {
         await this.eventsService.approve(id, req.user);
     }
 
-    @Get('participation/history')
-    @UseGuards(AccessTokenGuard, RolesGuard)
-    @ApiBearerAuth()
-    async getMyHistory(@Request() req : any) {
-        const userId = req.user.id;
-        return this.eventsService.getMyParticipationHistory(userId);
-    }
-
-    @Post(':id/register')
-    @ApiParam({ name: 'id', required: true, description: 'Event id' })
-    @ApiBearerAuth()
-    @ApiOkResponse({ description: 'Register event' })
-    @ApiUnauthorizedResponse({ description: 'Unauthorized' })
-    async register(@Req() req: AuthRequest, @Param('id', ParseIntPipe) eventId: number) {
-        return this.eventsService.registerEvent(req.user.id, eventId);
-    }
-
-    @Delete(':id/register')
-    @ApiParam({ name: 'id', required: true, description: 'Event id' })
-    @ApiBearerAuth()
-    @ApiOkResponse({ description: 'Cancel registration' })
-    @ApiUnauthorizedResponse({ description: 'Unauthorized' })
-    async cancel(@Req() req: AuthRequest, @Param('id', ParseIntPipe) eventId: number) {
-        return this.eventsService.cancelRegistration(req.user.id, eventId);
-    }
-
     @Get()
     @ApiBearerAuth()
     @ApiOkResponse({ description: 'Get all events' })
     async getAllEvents() {
         return this.eventsService.getAllEvents();
+    }
+
+    @Get('registered/me')
+    @ApiBearerAuth()
+    @ApiResponse({ status: 200, description: 'Get events registered by the requestor' })
+    async getRegisteredEventsByMe(@Request() req: any) {
+        const userId = req.user.id;
+        return this.eventsService.getEventsRegisteredByMe(userId);
+    }
+
+    @Get('approved')
+    @ApiBearerAuth()
+    @ApiOkResponse({ description: 'Get approved events' })
+    async getApprovedEvents() {
+        return this.eventsService.getApprovedEvents();
+    }
+
+    @Get('by_creator')
+    @Roles('EVENT_MANAGER')
+    @ApiBearerAuth()
+    @ApiResponse({ status: 200, description: 'Get all events created by this event manager' })
+    async getCreatorEvents(@Request() req: any) {
+        const user = req.user;
+        return this.eventsService.getCreatorEvents(user.id);
     }
 }
