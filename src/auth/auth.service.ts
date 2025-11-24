@@ -99,10 +99,16 @@ export class AuthService {
         expires_at: new Date(Date.now() + REFRESH_TOKEN_TTL),
       },
     });
+    res.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      maxAge: ACCESS_TOKEN_AGE,
+    });
     res.cookie('refreshToken', refreshToken, {
       httpOnly: true,
       secure: true,
-      sameSite: 'none',
+      sameSite: 'lax',
       maxAge: REFRESH_TOKEN_TTL,
     });
 
@@ -118,6 +124,7 @@ export class AuthService {
             refresh_token: refreshToken,
           },
         });
+        res.clearCookie('accessToken');
         res.clearCookie('refreshToken');
       }
       return { message: 'Signed out successfully' };
