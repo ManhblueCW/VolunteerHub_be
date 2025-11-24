@@ -102,15 +102,8 @@ export class AuthService {
     res.cookie('refreshToken', refreshToken, {
       httpOnly: true,
       secure: true,
-      sameSite: 'lax',
+      sameSite: 'none',
       maxAge: REFRESH_TOKEN_TTL,
-    });
-
-    res.cookie('accessToken', accessToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'lax',
-      maxAge: ACCESS_TOKEN_AGE,
     });
 
     return { accessToken };
@@ -126,7 +119,6 @@ export class AuthService {
           },
         });
         res.clearCookie('refreshToken');
-        res.clearCookie('accessToken');
       }
       return { message: 'Signed out successfully' };
     } catch (error) {
