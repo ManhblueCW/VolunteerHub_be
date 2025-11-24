@@ -9,6 +9,93 @@ import { EventStatus, User, RegistrationStatus } from '@prisma/client';
 export class EventService {
     constructor(private prisma: PrismaService) { }
 
+    // Get all events regardless of status or creator
+    async getAllEvents() {
+        return this.prisma.event.findMany({
+            orderBy: { created_at: 'desc' },
+            include: {
+                _count: {
+                    select: {
+                        registrations: {
+                            where: { status: RegistrationStatus.REGISTERED },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    // Get all events registered by the requester
+    async getEventsRegisteredByMe(userId: number) {
+        return this.prisma.event.findMany({
+            where: {
+                registrations: {
+                    some: {
+                        user_id: userId,
+                        status: RegistrationStatus.REGISTERED,
+                    },
+                },
+            },
+            orderBy: {created_at: 'desc'},
+            include: {
+                registrations: {
+                    where: {
+                        user_id: userId,
+                        status: RegistrationStatus.REGISTERED,
+                    },
+                    select: {id: true, user_id: true, event_id: true, status: true, completed: true, registered_at: true, canceled_at: true},
+                },
+                _count: {
+                    select: {
+                        registrations: {
+                            where: { status: RegistrationStatus.REGISTERED },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    // Get all events have been approved
+    async getApprovedEvents() {
+        return this.prisma.event.findMany({
+            where: { status: { in: [EventStatus.APPROVED, EventStatus.COMPLETED] } },
+            orderBy: {created_at: 'desc'},
+            include: {
+                _count: {
+                    select: {
+                        registrations: {
+                            where: { status: RegistrationStatus.REGISTERED },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    // Get all events belong to the creator
+    async getCreatorEvents(id: number) {
+        return this.prisma.event.findMany({
+            where: {created_by: id},
+            orderBy: {created_at: 'desc'},
+        })
+    }
+
+    async findById(id: number) {
+        return this.prisma.event.findUnique({
+            where: { id },
+            include: {
+                _count: {
+                    select: {
+                        registrations: {
+                            where: { status: RegistrationStatus.REGISTERED },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
     async create(createDto: CreateEventDto, creatorId: number) {
         // ensure start < end validation
         const start = new Date(createDto.start_date);
@@ -32,9 +119,6 @@ export class EventService {
         return this.prisma.event.create({ data });
     }
 
-    async findById(id: number) {
-        return this.prisma.event.findUnique({ where: { id } });
-    }
 
     async update(id: number, updateDto: UpdateEventDto, requester: { id: number; role: string }) {
         const event = await this.findById(id);
@@ -113,77 +197,4 @@ export class EventService {
             data: { status: EventStatus.COMPLETED },
         });
     }
-
-    // Get all events regardless of status or creator
-    async getAllEvents() {
-        return this.prisma.event.findMany({
-            orderBy: { created_at: 'desc' },
-            include: {
-                _count: {
-                    select: {
-                        registrations: {
-                            where: { status: RegistrationStatus.REGISTERED },
-                        },
-                    },
-                },
-            },
-        });
-    }
-
-    // Get all events registered by the requester
-    async getEventsRegisteredByMe(userId: number) {
-        return this.prisma.event.findMany({
-            where: {
-                registrations: {
-                    some: {
-                        user_id: userId,
-                        status: RegistrationStatus.REGISTERED,
-                    },
-                },
-            },
-            orderBy: {created_at: 'desc'},
-            include: {
-                registrations: {
-                    where: {
-                        user_id: userId,
-                        status: RegistrationStatus.REGISTERED,
-                    },
-                    select: {id: true, user_id: true, event_id: true, status: true, completed: true, registered_at: true, canceled_at: true},
-                },
-                _count: {
-                    select: {
-                        registrations: {
-                            where: { status: RegistrationStatus.REGISTERED },
-                        },
-                    },
-                },
-            },
-        });
-    }
-
-    // Get all events that are happening
-    async getApprovedEvents() {
-        return this.prisma.event.findMany({
-            where: {status: EventStatus.APPROVED},
-            orderBy: {created_at: 'desc'},
-            include: {
-                _count: {
-                    select: {
-                        registrations: {
-                            where: { status: RegistrationStatus.REGISTERED },
-                        },
-                    },
-                },
-            },
-        });
-    }
-
-    // Get all events belong to the creator
-    async getCreatorEvents(id: number) {
-        return this.prisma.event.findMany({
-            where: {created_by: id},
-            orderBy: {created_at: 'desc'},
-        })
-    }
-
 }
