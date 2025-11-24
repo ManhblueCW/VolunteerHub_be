@@ -12,6 +12,18 @@ import {EventRegistration, EventStatus, RegistrationStatus} from '@prisma/client
 export class EventRegistrationService {
     constructor(private readonly prisma: PrismaService) {}
 
+    async getMyRegistrationForEvent(userId: number, eventId: number): Promise<EventRegistration> {
+        const myRegistration = await this.prisma.eventRegistration.findFirst({
+            where: {
+                user_id: userId,
+                event_id: eventId,
+                status: RegistrationStatus.REGISTERED
+            },
+        });
+        if (!myRegistration) throw new NotFoundException('There is no registration for event of requester');
+        return myRegistration;
+    }
+
     async findById(id: number) {
         return this.prisma.eventRegistration.findUnique({
             where: { id },
@@ -215,31 +227,13 @@ export class EventRegistrationService {
         return update;
     }
 
-    async getRegisteredParticipants(eventId: number, requester: { id: number; role: string }): Promise<EventRegistration[]> {
+    // Use for all registration status (FE will handle filter by status)
+    async getRegistrationsForEvent(eventId: number, requester: { id: number; role: string }): Promise<EventRegistration[]> {
         await this.ensureOwner(eventId, requester);
 
         const registrations = await this.prisma.eventRegistration.findMany({
             where: {
                 event_id: eventId,
-                status: RegistrationStatus.REGISTERED,
-            },
-            include: {
-                user: {
-                    select: { id: true, email: true, name: true },
-                },
-            },
-            orderBy: { registered_at: 'desc' },
-        });
-        return registrations;
-    }
-
-    async getPendingParticipants(eventId: number, requester: { id: number; role: string }): Promise<EventRegistration[]> {
-        await this.ensureOwner(eventId, requester);
-
-        const registrations = await this.prisma.eventRegistration.findMany({
-            where: {
-                event_id: eventId,
-                status: RegistrationStatus.PENDING,
             },
             include: {
                 user: {

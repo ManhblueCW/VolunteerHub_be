@@ -34,6 +34,14 @@ interface AuthRequest extends Request {
 export class EventRegistrationController {
     constructor(private readonly registrationsService: EventRegistrationService) {}
 
+    @Get(':id/registration/me')
+    @ApiParam({ name: 'eventId', required: true, description: 'Event id' })
+    @ApiBearerAuth()
+    @ApiOkResponse({ description: 'My registration for this event found' })
+    async getMyRegistrationForEvent(@Request() req: any, @Param('eventId', ParseIntPipe) eventId: number): Promise<EventRegistration> {
+        return this.registrationsService.getMyRegistrationForEvent(req.user.id, eventId);
+    }
+
     @Get('participation/history')
     @UseGuards(AccessTokenGuard, RolesGuard)
     @ApiBearerAuth()
@@ -104,33 +112,19 @@ export class EventRegistrationController {
         );
     }
 
-    @Get(':eventId/participants-registered')
+    @Get(':eventId')
     @Roles('EVENT_MANAGER')
     @ApiParam({ name: 'eventId', description: 'Event id', required: true })
     @ApiResponse({ status: 200, description: 'List of registered participants', type: [Object] })
     @ApiUnauthorizedResponse({ description: 'Unauthorized' })
     @ApiForbiddenResponse({ description: 'Not allowed' })
     @ApiNotFoundResponse({ description: 'Event not found' })
-    async getRegisteredParticipants(
+    async getRegistrationsForEvent(
         @Param('eventId', ParseIntPipe) eventId: number,
         @Request() req: any,
     ): Promise<EventRegistration[]> {
         const user = req.user; // { id, email, role }
-        return this.registrationsService.getRegisteredParticipants(eventId, { id: user.id, role: user.role });
+        return this.registrationsService.getRegistrationsForEvent(eventId, { id: user.id, role: user.role });
     }
 
-    @Get(':eventId/participants-pending')
-    @Roles('EVENT_MANAGER')
-    @ApiParam({ name: 'eventId', description: 'Event id', required: true })
-    @ApiResponse({ status: 200, description: 'List of pending participants', type: [Object] })
-    @ApiUnauthorizedResponse({ description: 'Unauthorized' })
-    @ApiForbiddenResponse({ description: 'Not allowed' })
-    @ApiNotFoundResponse({ description: 'Event not found' })
-    async getPendingParticipants(
-        @Param('eventId', ParseIntPipe) eventId: number,
-        @Request() req: any,
-    ): Promise<EventRegistration[]> {
-        const user = req.user;
-        return this.registrationsService.getPendingParticipants(eventId, { id: user.id, role: user.role });
-    }
 }

@@ -80,6 +80,24 @@ export class EventController {
         await this.eventsService.approve(id, req.user);
     }
 
+    @Put(':id/reject')
+    @Roles('ADMIN')
+    @ApiBearerAuth()
+    @ApiParam({ name: 'id', required: true, description: 'Event id' })
+    @ApiOkResponse({ description: 'Event rejected', type: Object })
+    async setRejected(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+        await this.eventsService.setRejected(id, req.user);
+    }
+
+    @Put(':id/completed')
+    @Roles('EVENT_MANAGER')
+    @ApiBearerAuth()
+    @ApiParam({ name: 'id', required: true, description: 'Event id' })
+    @ApiOkResponse({ description: 'Event is set to completed', type: Object })
+    async setCompleted(@Param('eventId', ParseIntPipe) eventId: number, @Req() req: any) {
+        await this.eventsService.setCompleted(eventId, { id: req.user.id, role: req.user.role });
+    }
+
     @Get()
     @ApiBearerAuth()
     @ApiOkResponse({ description: 'Get all events' })

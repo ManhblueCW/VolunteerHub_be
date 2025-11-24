@@ -40,7 +40,7 @@ export class EventService {
         const event = await this.findById(id);
         if (!event) throw new NotFoundException('Event not found');
 
-        // only allow the event creator or ADMIN to update
+        // only allow the event creator to update
         if (event.created_by !== requester.id) {
             throw new ForbiddenException('You are not allowed to update this event');
         }
@@ -89,10 +89,44 @@ export class EventService {
         return await this.prisma.event.update({ where: { id }, data });
     }
 
+    async setRejected(id: number, user: User) {
+        const event = await this.findById(id);
+        if (!event) {
+            throw new NotFoundException('Event not found.');
+        }
+        const data: any = {};
+        data.status = EventStatus.REJECTED;
+        return await this.prisma.event.update({ where: { id }, data });
+    }
+
+    async setCompleted(eventId: number, requester: { id: number; role: string }) {
+        const event = await this.findById(eventId);
+        if (!event) throw new NotFoundException('Event not found');
+
+        // only allow the event creator to set completed
+        if (event.created_by !== requester.id) {
+            throw new ForbiddenException('You are not allowed to update this event');
+        }
+
+        return this.prisma.event.update({
+            where: { id: eventId },
+            data: { status: EventStatus.COMPLETED },
+        });
+    }
+
     // Get all events regardless of status or creator
     async getAllEvents() {
         return this.prisma.event.findMany({
             orderBy: { created_at: 'desc' },
+            include: {
+                _count: {
+                    select: {
+                        registrations: {
+                            where: { status: RegistrationStatus.REGISTERED },
+                        },
+                    },
+                },
+            },
         });
     }
 
@@ -116,6 +150,13 @@ export class EventService {
                     },
                     select: {id: true, user_id: true, event_id: true, status: true, completed: true, registered_at: true, canceled_at: true},
                 },
+                _count: {
+                    select: {
+                        registrations: {
+                            where: { status: RegistrationStatus.REGISTERED },
+                        },
+                    },
+                },
             },
         });
     }
@@ -125,7 +166,16 @@ export class EventService {
         return this.prisma.event.findMany({
             where: {status: EventStatus.APPROVED},
             orderBy: {created_at: 'desc'},
-        })
+            include: {
+                _count: {
+                    select: {
+                        registrations: {
+                            where: { status: RegistrationStatus.REGISTERED },
+                        },
+                    },
+                },
+            },
+        });
     }
 
     // Get all events belong to the creator
