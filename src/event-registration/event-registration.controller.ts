@@ -34,11 +34,11 @@ interface AuthRequest extends Request {
 export class EventRegistrationController {
     constructor(private readonly registrationsService: EventRegistrationService) {}
 
-    @Get(':id/registration/me')
+    @Get(':eventId/registration/me')
     @ApiParam({ name: 'eventId', required: true, description: 'Event id' })
     @ApiBearerAuth()
     @ApiOkResponse({ description: 'My registration for this event found' })
-    async getMyRegistrationForEvent(@Request() req: any, @Param('eventId', ParseIntPipe) eventId: number): Promise<EventRegistration> {
+    async getMyRegistrationForEvent(@Request() req: any, @Param('eventId', ParseIntPipe) eventId: number): Promise<EventRegistration | null> {
         return this.registrationsService.getMyRegistrationForEvent(req.user.id, eventId);
     }
 

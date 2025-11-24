@@ -12,7 +12,7 @@ import {EventRegistration, EventStatus, RegistrationStatus} from '@prisma/client
 export class EventRegistrationService {
     constructor(private readonly prisma: PrismaService) {}
 
-    async getMyRegistrationForEvent(userId: number, eventId: number): Promise<EventRegistration> {
+    async getMyRegistrationForEvent(userId: number, eventId: number): Promise<EventRegistration | null> {
         const myRegistration = await this.prisma.eventRegistration.findFirst({
             where: {
                 user_id: userId,
@@ -20,7 +20,7 @@ export class EventRegistrationService {
                 status: RegistrationStatus.REGISTERED
             },
         });
-        if (!myRegistration) throw new NotFoundException('There is no registration for event of requester');
+        if (!myRegistration) return null;
         return myRegistration;
     }
 
@@ -192,7 +192,7 @@ export class EventRegistrationService {
         const event = await this.prisma.event.findUnique({
             where: {
                 id: eventId,
-                status: EventStatus.APPROVED || EventStatus.COMPLETED,
+                status: { in: [EventStatus.APPROVED, EventStatus.COMPLETED] },
             }
         });
         if (!event) throw new NotFoundException('Event not found or has not been approved');
