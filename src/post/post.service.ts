@@ -80,4 +80,14 @@ export class PostService {
       throw `Error when comment: ${error}`;
     }
   }
+
+  async getComments (postId: number) {
+    return this.prismaService.post.findFirst({
+      where: { id: postId },
+      include: {
+        comments: true,
+      },
+      orderBy: { created_at: 'desc' },
+    });
+  }
 }

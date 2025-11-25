@@ -25,6 +25,14 @@ export class UserService {
     return user;
   }
 
+  async getName (id: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { name: true },
+    });
+    return user;
+  }
+
   async status (id: number) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {

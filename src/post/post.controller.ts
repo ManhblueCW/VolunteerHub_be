@@ -56,4 +56,9 @@ export class PostController {
   ) {
     return await this.postService.comment(postId, userId, body);
   }
+
+  @Get(':id/comments')
+  async getComments (@Param('id', ParseIntPipe) postId: number) {
+    return await this.postService.getComments(postId);
+  }
 }

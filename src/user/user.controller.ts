@@ -23,6 +23,11 @@ export class UserController {
     return this.userService.getProfile(id);
   }
 
+  @Get(':id/public')
+  getName (@Param('id') id: number) {
+    return this.userService.getName(id);
+  }
+
   @Put(':id/status')
   @Roles('ADMIN')
   changeUserStatus (@Param('id') id: number) {
